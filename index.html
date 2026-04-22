@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Personal Library</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        serif: ['Merriweather', 'serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        .book-cover-fallback {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        }
+        .toast-enter {
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .toast-exit {
+            animation: slideOut 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes slideIn {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes slideOut {
+            from { transform: translateY(0); opacity: 1; }
+            to { transform: translateY(100%); opacity: 0; }
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .card-animate {
+            animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans selection:bg-brand-100 selection:text-brand-900">
+
+    <!-- Navigation / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
+                <!-- Logo -->
+                <div class="flex items-center gap-2">
+                    <div class="bg-brand-500 text-white p-2 rounded-xl shadow-sm">
+                        <i data-lucide="library" class="w-6 h-6"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-slate-900 tracking-tight">MyLibrary</h1>
+                </div>
+
+                <!-- Search -->
+                <div class="w-full sm:w-96 relative">
+                    <i data-lucide="search" class="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="searchInput" placeholder="Search books by title, author or genre..." 
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-100 border-transparent rounded-xl focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-200 transition-all outline-none text-sm">
+                </div>
+
+                <!-- Add Button -->
+                <button onclick="openModal()" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl font-medium transition-colors flex items-center justify-center gap-2 shadow-sm">
+                    <i data-lucide="plus" class="w-5 h-5"></i>
+                    <span>Add Book</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <!-- Statistics Dashboard -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-medium text-slate-500 mb-1">Total Books</p>
+                <p class="text-3xl font-bold text-slate-900" id="stat-total">0</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-medium text-slate-500 mb-1">Read</p>
+                <div class="flex items-end gap-2">
+                    <p class="text-3xl font-bold text-brand-600" id="stat-read">0</p>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-medium text-slate-500 mb-1">Currently Reading</p>
+                <p class="text-3xl font-bold text-amber-500" id="stat-reading">0</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-medium text-slate-500 mb-1">Want to Read</p>
+                <p class="text-3xl font-bold text-blue-500" id="stat-unread">0</p>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+            <button onclick="filterStatus('all')" class="filter-btn active px-4 py-1.5 rounded-full text-sm font-medium bg-slate-800 text-white shadow-md transition-all transform active:scale-95 cursor-pointer">All Books</button>
+            <button onclick="filterStatus('read')" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all transform active:scale-95 cursor-pointer">Read</button>
+            <button onclick="filterStatus('reading')" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all transform active:scale-95 cursor-pointer">Reading</button>
+            <button onclick="filterStatus('unread')" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all transform active:scale-95 cursor-pointer">Want to Read</button>
+        </div>
+
+        <!-- Book Grid -->
+        <div id="bookGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            <!-- Books will be dynamically injected here -->
+        </div>
+
+        <!-- Empty State (Hidden by default) -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-20 text-center">
+            <div class="bg-slate-100 p-6 rounded-full mb-4">
+                <i data-lucide="book-x" class="w-12 h-12 text-slate-400"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">No books found</h3>
+            <p class="text-slate-500 max-w-sm mb-6">Your library looks a bit empty. Add some books to get started, or try a different search term.</p>
+            <button onclick="openModal()" class="text-brand-600 font-medium hover:text-brand-700 flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i> Add your first book
+            </button>
+        </div>
+    </main>
+
+    <!-- Add Book Modal -->
+    <div id="addModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300" id="modalContent">
+            
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h2 class="text-lg font-bold text-slate-900">Add New Book</h2>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-full p-1 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="addBookForm" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Book Title <span class="text-red-500">*</span></label>
+                    <input type="text" id="bookTitle" required
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all placeholder:text-slate-400"
+                        placeholder="e.g. The Great Gatsby">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Author <span class="text-red-500">*</span></label>
+                    <input type="text" id="bookAuthor" required
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all placeholder:text-slate-400"
+                        placeholder="e.g. F. Scott Fitzgerald">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Genre</label>
+                        <input type="text" id="bookGenre"
+                            class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all placeholder:text-slate-400"
+                            placeholder="e.g. Fiction">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+                        <select id="bookStatus" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all bg-white">
+                            <option value="unread">Want to Read</option>
+                            <option value="reading">Reading</option>
+                            <option value="read">Read</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Cover Image (Optional)</label>
+                    <div class="flex items-center gap-4">
+                        <div id="imagePreviewContainer" class="hidden w-12 h-16 bg-slate-100 rounded border border-slate-200 overflow-hidden flex-shrink-0 shadow-sm">
+                            <img id="imagePreview" src="" class="w-full h-full object-cover">
+                        </div>
+                        <input type="file" id="bookCover" accept="image/*" onchange="handleImagePreview(event)"
+                            class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 text-slate-500 cursor-pointer">
+                    </div>
+                </div>
+
+                <div class="pt-4 flex gap-3">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg font-medium hover:bg-slate-50 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" class="flex-1 px-4 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200">
+                        Save Book
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // Initialize state (In-memory storage for this session)
+        let books = [
+            {
+                id: 1,
+                title: "Dune",
+                author: "Frank Herbert",
+                genre: "Sci-Fi",
+                status: "read",
+                cover: "https://covers.openlibrary.org/b/isbn/9780441172719-L.jpg"
+            },
+            {
+                id: 2,
+                title: "Atomic Habits",
+                author: "James Clear",
+                genre: "Self-Help",
+                status: "reading",
+                cover: "https://covers.openlibrary.org/b/isbn/9780735211292-L.jpg"
+            },
+            {
+                id: 3,
+                title: "Project Hail Mary",
+                author: "Andy Weir",
+                genre: "Sci-Fi",
+                status: "unread",
+                cover: "https://covers.openlibrary.org/b/isbn/9780593135204-L.jpg"
+            },
+            {
+                id: 4,
+                title: "The Midnight Library",
+                author: "Matt Haig",
+                genre: "Fiction",
+                status: "read",
+                cover: "https://covers.openlibrary.org/b/isbn/9780525559474-L.jpg"
+            },
+            {
+                id: 5,
+                title: "1984",
+                author: "George Orwell",
+                genre: "Classic",
+                status: "read",
+                cover: "https://covers.openlibrary.org/b/isbn/9780451524935-L.jpg"
+            },
+            {
+                id: 6,
+                title: "To Kill a Mockingbird",
+                author: "Harper Lee",
+                genre: "Classic",
+                status: "unread",
+                cover: "https://covers.openlibrary.org/b/isbn/9780060935467-L.jpg"
+            }
+        ];
+
+        let currentFilter = 'all';
+        let searchQuery = '';
+
+        // DOM Elements
+        const grid = document.getElementById('bookGrid');
+        const emptyState = document.getElementById('emptyState');
+        const modal = document.getElementById('addModal');
+        const modalContent = document.getElementById('modalContent');
+        const form = document.getElementById('addBookForm');
+        const searchInput = document.getElementById('searchInput');
+
+        // Initialize App
+        function init() {
+            lucide.createIcons();
+            renderBooks();
+            updateStats();
+
+            // Search listener
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value.toLowerCase();
+                renderBooks();
+            });
+
+            // Form Submit Listener
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                addNewBook();
+            });
+        }
+
+        // Render Books
+        function renderBooks() {
+            grid.innerHTML = '';
+            
+            // Filter logic
+            let filteredBooks = books.filter(book => {
+                const matchesStatus = currentFilter === 'all' || book.status === currentFilter;
+                const matchesSearch = book.title.toLowerCase().includes(searchQuery) || 
+                                      book.author.toLowerCase().includes(searchQuery) ||
+                                      (book.genre && book.genre.toLowerCase().includes(searchQuery));
+                return matchesStatus && matchesSearch;
+            });
+
+            if (filteredBooks.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+
+                filteredBooks.reverse().forEach((book, index) => {
+                    const card = document.createElement('div');
+                    // Added card-animate, hover animations, and staggered delay
+                    card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden group hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full card-animate opacity-0';
+                    card.style.animationDelay = `${index * 50}ms`;
+                    
+                    // Status Badge config
+                    let statusBadge = '';
+                    if(book.status === 'read') statusBadge = '<span class="bg-brand-100 text-brand-700 text-xs font-bold px-2.5 py-1 rounded-full border border-brand-200 shadow-sm flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3 h-3"></i> Read</span>';
+                    if(book.status === 'reading') statusBadge = '<span class="bg-amber-100 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full border border-amber-200 shadow-sm flex items-center gap-1"><i data-lucide="book-open" class="w-3 h-3"></i> Reading</span>';
+                    if(book.status === 'unread') statusBadge = '<span class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-full border border-blue-200 shadow-sm flex items-center gap-1"><i data-lucide="bookmark" class="w-3 h-3"></i> Want to Read</span>';
+
+                    // Sanitize user inputs to prevent HTML attribute breakage
+                    const safeTitle = book.title.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                    const safeAuthor = book.author.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+                    // Cover image or fallback using full book title
+                    let coverHtml = '';
+                    const fallbackHtml = `<div class="w-full h-full book-cover-fallback flex flex-col items-center justify-center p-6 text-center gap-2 shadow-inner"><span class="text-xl font-serif text-white/90 font-bold leading-snug line-clamp-4">${safeTitle}</span><span class="text-sm text-white/60 font-sans line-clamp-2">${safeAuthor}</span></div>`;
+                    
+                    if (book.cover) {
+                        // If image fails to load, replace it with the fallbackHtml safely escaped for the onerror attribute
+                        const escapedFallbackHtml = fallbackHtml.replace(/"/g, '&quot;').replace(/'/g, "\\'");
+                        coverHtml = `<img src="${book.cover}" alt="${safeTitle}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.onerror=null; this.outerHTML='${escapedFallbackHtml}'">`;
+                    } else {
+                        coverHtml = fallbackHtml;
+                    }
+
+                    card.innerHTML = `
+                        <div class="relative h-64 overflow-hidden bg-slate-100 border-b border-slate-200">
+                            ${coverHtml}
+                            <div class="absolute top-3 right-3 z-10">
+                                ${statusBadge}
+                            </div>
+                            <!-- Made actions visible on mobile by default (opacity-100 sm:opacity-0) -->
+                            <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-transparent to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-between p-4">
+                                <button onclick="cycleStatus(${book.id})" class="text-white bg-white/20 hover:bg-brand-500 hover:scale-110 backdrop-blur-md p-2.5 rounded-full transition-all shadow-sm active:scale-95" title="Change Status">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteBook(${book.id})" class="text-white bg-red-500/80 hover:bg-red-600 hover:scale-110 backdrop-blur-md p-2.5 rounded-full transition-all shadow-sm active:scale-95" title="Delete Book">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="p-4 flex-1 flex flex-col">
+                            <div class="flex-1">
+                                <h3 class="font-bold text-lg text-slate-900 leading-tight mb-1 font-serif line-clamp-2" title="${safeTitle}">${safeTitle}</h3>
+                                <p class="text-sm text-slate-500 mb-3 flex items-center gap-1.5">
+                                    <i data-lucide="user" class="w-3.5 h-3.5"></i> ${safeAuthor}
+                                </p>
+                            </div>
+                            ${book.genre ? `<div class="mt-auto pt-3 border-t border-slate-100"><span class="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-1 rounded-md">${book.genre.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}</span></div>` : '<div class="mt-auto pt-3 border-t border-slate-100"><span class="text-xs font-medium text-slate-400 italic">No genre</span></div>'}
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+            
+            lucide.createIcons();
+            updateStats();
+        }
+
+        // Add Book
+        function addNewBook() {
+            const title = document.getElementById('bookTitle').value;
+            const author = document.getElementById('bookAuthor').value;
+            const genre = document.getElementById('bookGenre').value;
+            const status = document.getElementById('bookStatus').value;
+            const coverInput = document.getElementById('bookCover');
+
+            const saveBook = (coverData) => {
+                const newBook = {
+                    id: Date.now(),
+                    title,
+                    author,
+                    genre,
+                    status,
+                    cover: coverData
+                };
+
+                books.push(newBook);
+                renderBooks();
+                closeModal();
+                showToast('Book added successfully!', 'success');
+            };
+
+            if (coverInput.files && coverInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    saveBook(e.target.result); // Save the image as a Base64 data URL
+                };
+                reader.readAsDataURL(coverInput.files[0]);
+            } else {
+                saveBook(""); // No image uploaded
+            }
+        }
+
+        // Delete Book
+        function deleteBook(id) {
+            books = books.filter(b => b.id !== id);
+            renderBooks();
+            showToast('Book removed from library', 'error');
+        }
+
+        // Cycle Status (Quick action on card hover)
+        function cycleStatus(id) {
+            const bookIndex = books.findIndex(b => b.id === id);
+            if (bookIndex > -1) {
+                const currentStatus = books[bookIndex].status;
+                let newStatus = 'unread';
+                if (currentStatus === 'unread') newStatus = 'reading';
+                else if (currentStatus === 'reading') newStatus = 'read';
+                
+                books[bookIndex].status = newStatus;
+                renderBooks();
+                showToast(`Status updated to: ${newStatus.replace('-', ' ')}`, 'info');
+            }
+        }
+
+        // Filter Function
+        function filterStatus(status) {
+            currentFilter = status;
+            
+            // Update button styles more reliably
+            const buttons = document.querySelectorAll('.filter-btn');
+            buttons.forEach(btn => {
+                const isMatch = btn.getAttribute('onclick').includes(`'${status}'`);
+                if(isMatch) {
+                    btn.classList.add('bg-slate-800', 'text-white', 'shadow-md');
+                    btn.classList.remove('bg-white', 'text-slate-600', 'hover:bg-slate-50', 'border-slate-200');
+                } else {
+                    btn.classList.remove('bg-slate-800', 'text-white', 'shadow-md');
+                    btn.classList.add('bg-white', 'text-slate-600', 'hover:bg-slate-50', 'border-slate-200');
+                }
+            });
+
+            renderBooks();
+        }
+
+        // Live Image Preview for Modal
+        function handleImagePreview(event) {
+            const file = event.target.files[0];
+            const container = document.getElementById('imagePreviewContainer');
+            const img = document.getElementById('imagePreview');
+            
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    img.src = e.target.result;
+                    container.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            } else {
+                img.src = '';
+                container.classList.add('hidden');
+            }
+        }
+
+        // Update Stats Counters
+        function updateStats() {
+            document.getElementById('stat-total').innerText = books.length;
+            document.getElementById('stat-read').innerText = books.filter(b => b.status === 'read').length;
+            document.getElementById('stat-reading').innerText = books.filter(b => b.status === 'reading').length;
+            document.getElementById('stat-unread').innerText = books.filter(b => b.status === 'unread').length;
+        }
+
+        // Modal Controls
+        function openModal() {
+            form.reset();
+            document.getElementById('imagePreviewContainer').classList.add('hidden');
+            document.getElementById('imagePreview').src = '';
+
+            modal.classList.remove('hidden');
+            // Small delay to allow display:block to apply before animating opacity
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeModal() {
+            modal.classList.add('opacity-0');
+            modalContent.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // Close modal on outside click
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        // Toast Notifications
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-slate-800';
+            let icon = '<i data-lucide="check-circle" class="w-5 h-5 text-brand-400"></i>';
+            
+            if (type === 'error') {
+                icon = '<i data-lucide="info" class="w-5 h-5 text-red-400"></i>';
+            } else if (type === 'info') {
+                icon = '<i data-lucide="info" class="w-5 h-5 text-blue-400"></i>';
+            }
+
+            toast.className = `toast-enter flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium ${bgClass}`;
+            toast.innerHTML = `
+                ${icon}
+                <span>${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-exit');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300); // Wait for exit animation
+            }, 3000);
+        }
+
+        // Start App
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
